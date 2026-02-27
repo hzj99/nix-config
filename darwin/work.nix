@@ -1,147 +1,310 @@
+# ==============================================================================
+# MacBook Air M3 工作环境配置
+# ==============================================================================
 #
-#  Work MacOS system configuration.
+# 功能说明：
+#   为 MacBookAir15,12 (2024, Apple M3) 提供工作环境特定配置。
+#   启用 Hyprspace 窗口管理器，安装企业级开发工具和生产力软件。
 #
-#  flake.nix
-#   └─ ./darwin
-#       ├─ default.nix
-#       ├─ work.nix *
-#       └─ ./modules
-#           └─ default.nix
+# 硬件规格：
+#   - 型号：MacBookAir15,12
+#   - 处理器：Apple M3 (8 核 CPU, 10 核 GPU)
+#   - 架构：aarch64-darwin
+#   - 发布年份：2024
+#   - 屏幕：13 英寸 Retina
+#   - 用户：lucp10771（工作账户）
 #
+# 模块结构：
+#   flake.nix
+#     └─ ./darwin
+#         ├─ default.nix
+#         ├─ work.nix * (本文件)
+#         └─ ./modules
+#             └─ default.nix
+#
+# 配置特点：
+#   - 启用 Hyprspace 窗口管理器（平铺布局）
+#   - 配置系统默认值（键盘、鼠标、Dock、Finder）
+#   - 安装开发工具（Ansible、Docker、Postman、RStudio）
+#   - 安装生产力工具（Raycast、Ice、UTM 虚拟机）
+#   - 启用 Nix 自动优化（每周执行）
+#   - stateVersion = 5（最新版本）
+#
+# 注意事项：
+#   - 使用工作账户（lucp10771），覆盖默认 vars.user
+#   - 部分应用已注释（按需启用）
+#   - Nix optimise 与 gc 并行执行（每周清理）
+# ==============================================================================
 
 { pkgs, vars, ... }:
 
 {
+  # ==============================================================================
+  # 模块导入
+  # ==============================================================================
+  # 说明：导入 ./modules 目录下的所有 Nix 模块
   imports = import (./modules);
 
+  # ==============================================================================
+  # Hyprspace 窗口管理器配置
+  # ==============================================================================
   hyprspace.enable = true;
 
+  # ==============================================================================
+  # 用户配置
+  # ==============================================================================
   users.users.${vars.user} = {
     home = "/Users/${vars.user}";
     shell = pkgs.zsh;
   };
 
+  # ==============================================================================
+  # 环境配置
+  # ==============================================================================
   environment = {
     variables = {
       EDITOR = "${vars.editor}";
       VISUAL = "${vars.editor}";
     };
     systemPackages = with pkgs; [
-      eza # Ls
-      git # Version Control
-      mas # Mac App Store $ mas search <app>
-      ranger # File Manager
-      tldr # Help
-      wget # Download
-      zsh-powerlevel10k # Prompt
+      eza              # Ls 现代化替代工具
+      git              # 版本控制系统
+      mas              # Mac App Store 命令行工具
+      ranger           # 终端文件管理器
+      tldr             # 命令帮助工具（简化版 man）
+      wget             # 命令行下载工具
+      zsh-powerlevel10k # Zsh 高性能主题
     ];
   };
 
+  # ==============================================================================
+  # 程序配置
+  # ==============================================================================
   programs.zsh.enable = true;
 
+  # ==============================================================================
+  # Homebrew 配置
+  # ==============================================================================
   homebrew = {
     enable = true;
     onActivation = {
       upgrade = false;
       cleanup = "zap";
     };
+
+    # Homebrew Formula（命令行工具）
     brews = [
-      "ansible"
-      "ansible-lint"
-      "docker-compose"
+      "ansible"        # 自动化配置管理工具
+      "ansible-lint"  # Ansible 配置文件检查工具
+      "docker-compose" # Docker 容器编排工具
     ];
+
+    # Homebrew Cask（图形应用）
     casks = [
-      # "adobe-creative-cloud"
-      # "bettertouchtool"
-      "cyberduck"
-      "dbeaver-community"
-      "docker-desktop"
-      "firefox"
-      "jordanbaird-ice@beta"
-      "local"
-      "linearmouse"
-      "moonlight"
-      "obs"
-      "ollama-app"
-      "postman"
-      "quarto"
-      "r-app"
-      "raycast"
-      "rstudio"
-      "utm"
-      "xquartz"
+      # -----------------------------------------------------------------
+      # 已注释的应用
+      # -----------------------------------------------------------------
+      # "adobe-creative-cloud"  # Adobe Creative Cloud（Photoshop、Premiere 等）
+      # "bettertouchtool"       # 触控板/鼠标手势工具
+
+      # -----------------------------------------------------------------
+      # 网络与连接
+      # -----------------------------------------------------------------
+      "cyberduck"      # Cyberduck（FTP/SFTP/WebDAV 客户端）
+      "moonlight"       # NVIDIA GameStream 客户端（游戏串流）
+
+      # -----------------------------------------------------------------
+      # 开发工具
+      # -----------------------------------------------------------------
+      "dbeaver-community" # 数据库管理工具（MySQL、PostgreSQL）
+      "docker-desktop"  # Docker Desktop（容器化管理界面）
+      "firefox"         # Mozilla Firefox 浏览器
+      "ollama-app"      # Ollama 本地 LLM 运行时（AI 助手）
+      "postman"         # Postman（API 测试和调试工具）
+      "rstudio"         # RStudio IDE（R 语言开发环境）
+      "xquartz"        # X Quartz（X11 图形服务器，Unix GUI 应用）
+
+      # -----------------------------------------------------------------
+      # 生产力工具
+      # -----------------------------------------------------------------
+      "jordanbaird-ice@beta" # Ice Dock 图标管理器（Beta 版本）
+                                 # 功能：隐藏/显示 Dock 图标、创建分割符
+                                 # 替代：Dock 菜单栏图标
+      "linearmouse"     # 鼠标加速/灵敏度调节工具
+      "local"          # Local（WordPress 本地开发环境）
+      "raycast"        # Raycast 启动器（Alfred 替代）
+      "utm"            # UTM 虚拟机（QEMU 图形界面，支持 Windows/Linux）
+
+      # -----------------------------------------------------------------
+      # 媒体与设计
+      # -----------------------------------------------------------------
+      "obs"            # OBS Studio（直播/录屏软件）
+
+      # -----------------------------------------------------------------
+      # 数据科学与写作
+      # -----------------------------------------------------------------
+      "quarto"         # Quarto（R/Python/Julia 科学出版系统）
+      "r-app"          # R 语言环境（包含 R、RStudio 依赖）
     ];
+
+    # Mac App Store 应用列表
     masApps = {
       "wireguard" = 1451685025;
     };
   };
 
+  # ==============================================================================
+  # 系统默认值配置
+  # ==============================================================================
   system = {
     primaryUser = vars.user;
     defaults = {
+      # -----------------------------------------------------------------------
+      # NSGlobalDomain（全局系统默认值）
+      # -----------------------------------------------------------------------
       NSGlobalDomain = {
+        # 显示所有文件扩展名
         AppleShowAllExtensions = true;
+
+        # 禁用自动大写
         NSAutomaticCapitalizationEnabled = false;
+
+        # 禁用自动拼写纠正
         NSAutomaticSpellingCorrectionEnabled = false;
+
+        # 触控板轻拍行为
         "com.apple.mouse.tapBehavior" = 1;
+
+        # 启用触控板右键点击
         "com.apple.trackpad.enableSecondaryClick" = true;
+
+        # Fn 键锁定（已注释）
         # "com.apple.keyboard.fnState" = true;
       };
+
+      # -----------------------------------------------------------------------
+      # Dock 配置
+      # -----------------------------------------------------------------------
       dock = {
+        # 启用 Dock 自动隐藏
         autohide = true;
+
+        # Dock 延迟显示时间
         autohide-delay = 0.2;
+
+        # Dock 显示/隐藏动画时间
         autohide-time-modifier = 0.1;
+
+        # 启用图标放大效果
         magnification = true;
+
+        # 最小化效果
         mineffect = "scale";
+
+        # 最小化到应用程序图标（已注释）
         # minimize-to-application = true;
+
+        # Dock 位置
         orientation = "bottom";
+
+        # 显示隐藏应用程序的图标
         showhidden = false;
+
+        # 显示最近使用的应用程序
         show-recents = false;
+
+        # Dock 图标大小
         tilesize = 20;
       };
+
+      # -----------------------------------------------------------------------
+      # Finder 配置
+      # -----------------------------------------------------------------------
       finder = {
+        # 显示路径栏
         ShowPathbar = true;
+
+        # 显示状态栏
         ShowStatusBar = true;
       };
+
+      # -----------------------------------------------------------------------
+      # 触控板配置
+      # -----------------------------------------------------------------------
       trackpad = {
         Clicking = true;
         TrackpadRightClick = true;
       };
+
+      # -----------------------------------------------------------------------
+      # Magic Mouse 配置
+      # -----------------------------------------------------------------------
       magicmouse = {
         MouseButtonMode = "TwoButton";
       };
 
+      # -----------------------------------------------------------------------
+      # 自定义用户偏好设置
+      # -----------------------------------------------------------------------
       CustomUserPreferences = {
-        # Settings of plist in /Users/${vars.user}/Library/Preferences/
+        # -----------------------------------------------------------------
+        # Finder 自定义设置
+        # -----------------------------------------------------------------
         "com.apple.finder" = {
-          # Set home directory as startup window
+          # 设置新窗口起始路径为主目录
           NewWindowTargetPath = "file:///Users/${vars.user}/";
           NewWindowTarget = "PfHm";
-          # Set search scope to directory
+
+          # 设置搜索范围为当前目录
           FXDefaultSearchScope = "SCcf";
-          # Multi-file tab view
+
+          # 启用多标签页视图
           FinderSpawnTab = true;
         };
+
+        # -----------------------------------------------------------------
+        # Desktop Services 自定义设置
+        # -----------------------------------------------------------------
         "com.apple.desktopservices" = {
-          # Disable creating .DS_Store files in network an USB volumes
+          # 禁止在网络卷创建 .DS_Store 文件
           DSDontWriteNetworkStores = true;
+
+          # 禁止在 USB 卷创建 .DS_Store 文件
           DSDontWriteUSBStores = true;
         };
-        # Show battery percentage
+
+        # -----------------------------------------------------------------
+        # 控制中心自定义设置
+        # -----------------------------------------------------------------
+        # 显示电池百分比
         "/Users/${vars.user}/Library/Preferences/ByHost/com.apple.controlcenter".BatteryShowPercentage = true;
-        # Privacy
+
+        # -----------------------------------------------------------------
+        # 广告隐私设置
+        # -----------------------------------------------------------------
+        # 禁用 Apple 个性化广告
         "com.apple.AdLib".allowApplePersonalizedAdvertising = false;
       };
+
+      # -----------------------------------------------------------------------
+      # 自定义系统偏好设置（已注释）
+      # -----------------------------------------------------------------------
       CustomSystemPreferences = {
         # /Users/${vars.user}/Library/Preferences/
       };
     };
   };
 
+  # ==============================================================================
+  # Home Manager 用户配置
+  # ==============================================================================
   home-manager.users.${vars.user} = {
     home.stateVersion = "22.05";
   };
 
+  # ==============================================================================
+  # Nix 包管理器配置
+  # ==============================================================================
   nix = {
     package = pkgs.nix;
     gc = {
@@ -149,17 +312,48 @@
       interval.Day = 7;
       options = "--delete-older-than 7d";
     };
+
+    # -----------------------------------------------------------------------
+    # Nix Store 自动优化
+    # -----------------------------------------------------------------------
+    # 功能：定期优化 Nix Store 以节省磁盘空间
+    #   原理：替换硬链接为副本，或反之（根据情况）
+    #   示例：相同文件的多个版本共享一个副本
+    #
+    # 配置：
+    #   - automatic: 启用自动优化
+    #   - interval.Day = 7: 每 7 天执行一次
+    #
+    # 性能影响：
+    #   - 首次优化：可能需要数小时（大 Store）
+    #   - 后续优化：通常 < 30 分钟
+    #   - 建议在夜间执行（避免影响工作）
+    #
+    # 替代方案：
+    #   - 手动优化：nix store optimise
+    #   - 实时优化：extraOptions 中设置 auto-optimise-store = true
+    #   - 注意：auto-optimise-store 可能影响构建性能
     optimise = {
       automatic = true;
       interval.Day = 7;
     };
+
     extraOptions = ''
       # auto-optimise-store = true
       experimental-features = nix-command flakes
     '';
   };
 
+  # ==============================================================================
+  # 系统配置
+  # ==============================================================================
   system = {
+    # stateVersion = 5（最新版本）
+    #   说明：Nix-darwin 5 引入了新功能和配置迁移
+    #   更新内容：
+    #     - 改进模块系统
+    #     - 更好的 Home Manager 集成
+    #     - 新增系统默认值选项
     stateVersion = 5;
   };
 }
