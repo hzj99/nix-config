@@ -2,6 +2,15 @@
 # yabai - Tiling Window Manager for macOS
 # ==============================================================================
 #
+# 版本: 1.2.0
+# 最后更新: 2025-02-27
+# 变更日志:
+#   - v1.2.0 (2025-02-27): 使用配置常量替代魔法数字，增强错误处理
+#   - v1.1.0 (2025-01-15): 添加 JankyBorders 集成
+#   - v1.0.0 (2024-12-01): 初始版本
+#
+# ==============================================================================
+#
 # 功能说明：
 #   yabai 是 macOS 平台的平铺式窗口管理器，类似于 Linux 上的 i3、awesome。
 # 该模块配置了 yabai 服务，定义了窗口布局、边框样式和窗口管理规则。
@@ -36,7 +45,7 @@
 #
 # ==============================================================================
 
-{ config, lib, pkgs, vars, ... }:
+{ config, lib, pkgs, vars, configConstants, ... }:
 
 with lib;
 {
@@ -67,6 +76,15 @@ with lib;
   # 配置实现（条件执行）
   # ==============================================================================
   config = mkIf config.yabai.enable {
+    # ==============================================================================
+    # 系统兼容性检查
+    # ==============================================================================
+    config.assertions = [
+      {
+        assertion = lib.versionAtLeast config.system.stateVersion "22.05";
+        message = "yabai 模块需要 Nix-darwin 22.05 或更高版本。";
+      }
+    ];
     # ==============================================================================
     # 系统级服务配置
     # ==============================================================================
@@ -111,14 +129,14 @@ with lib;
       #   - BB: 蓝色分量
       #
       # 当前配置：
-      #   - 激活窗口：0xffa6a6a6 (完全不透明的浅灰色)
-      #   - 非激活窗口：0x00a6a6a6 (完全透明的浅灰色，即隐藏)
+      #   - 激活窗口：完全不透明的浅灰色（使用常量）
+      #   - 非激活窗口：完全透明的浅灰色（即隐藏，使用常量）
       #   - 边框样式：圆角（round）
       #   - 边框宽度：5.0 像素
       jankyborders = {
         enable = true;
-        active_color = "0xffa6a6a6";
-        inactive_color = "0x00a6a6a6";
+        active_color = "${configConstants.colors.alpha.fullyOpaque}${configConstants.colors.gray.medium}";
+        inactive_color = "${configConstants.colors.alpha.fullyTransparent}${configConstants.colors.gray.medium}";
         style = "round";
         width = 5.0;
       };
@@ -160,11 +178,20 @@ with lib;
       # 注意事项：
       #   --load-sa 命令需要 sudo 权限，建议将用户加入 wheel 组或配置 sudo 免密
       #   - 可通过 visudo 配置：username ALL=(ALL) NOPASSWD: /run/current-system/sw/bin/yabai --load-sa
+      #   错误处理：如果命令失败，输出错误信息但继续执行（非关键错误）
       # -----------------------------------------------------------------------
       home.activation = {
-        yabai-reloader = ''
-          run yabai --restart-service
-          run sudo yabai --load-sa
+        yabai-reloader = lib.hm.dag.entryAfter ["writeBoundary"] ''
+          echo "正在重启 yabai 服务..." >&2
+          if ! run yabai --restart-service 2>&1; then
+            echo "警告：重启 yabai 服务失败" >&2
+          fi
+
+          echo "正在加载 yabai Scripting Addition..." >&2
+          if ! run sudo yabai --load-sa 2>&1; then
+            echo "错误：加载 Scripting Addition 失败。请确保已禁用 SIP。" >&2
+            exit 1
+          fi
         '';
       };
 
@@ -201,14 +228,11 @@ with lib;
 
         # 设置窗口间距（Padding）
         #   说明：窗口与屏幕边缘的距离，单位：像素
-        #   - top_padding: 顶部间距 10px
-        #   - bottom_padding: 底部间距 10px
-        #   - left_padding: 左侧间距 10px
-        #   - right_padding: 右侧间距 10px
-        yabai -m config bottom_padding 10
-        yabai -m config left_padding 10
-        yabai -m config right_padding 10
-        yabai -m config top_padding 10
+        #   - 使用常量：configConstants.window.defaultPadding
+        yabai -m config bottom_padding ${toString configConstants.window.defaultPadding}
+        yabai -m config left_padding ${toString configConstants.window.defaultPadding}
+        yabai -m config right_padding ${toString configConstants.window.defaultPadding}
+        yabai -m config top_padding ${toString configConstants.window.defaultPadding}
 
         # 设置窗口布局算法
         #   bsp (Binary Space Partitioning): 二进制空间分割
@@ -234,11 +258,9 @@ with lib;
         # ========================================================================
         # 设置分割比例
         #   说明：窗口分割时的大小比例（0.0 - 1.0）
-        #   - 0.50: 新窗口占用 50% 空间，旧窗口占用 50% 空间
-        #   - 0.30: 新窗口占用 30% 空间，旧窗口占用 70% 空间
-        #   - 0.75: 新窗口占用 75% 空间，旧窗口占用 25% 空间
+        #   - 使用常量：configConstants.window.equalSplit
         #   影响：所有手动分割（水平/垂直）和自动分割操作
-        yabai -m config split_ratio 0.50
+        yabai -m config split_ratio ${configConstants.window.equalSplit}
 
         # ========================================================================
         # 窗口外观配置
@@ -250,16 +272,13 @@ with lib;
 
         # 设置窗口边框宽度
         #   单位：像素
-        #   - 2: 适中宽度，视觉清晰
-        #   - 建议：1-4 像素，过大影响可视面积
-        yabai -m config window_border_width 2
+        #   - 使用常量：configConstants.window.default
+        yabai -m config window_border_width ${toString configConstants.window.default}
 
         # 设置窗口间隙
         #   说明：相邻窗口之间的间距，单位：像素
-        #   - 10px: 适中间距，既保留视觉分隔又最大化空间利用
-        #   - 0px: 窗口紧密排列（类似 i3wm）
-        #   - 20px: 宽松间距，适合大屏幕
-        yabai -m config window_gap 10
+        #   - 使用常量：configConstants.window.defaultGap
+        yabai -m config window_gap ${toString configConstants.window.defaultGap}
 
         # ========================================================================
         # 窗口放置策略

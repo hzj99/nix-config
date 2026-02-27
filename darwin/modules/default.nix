@@ -35,6 +35,7 @@
 #   • 模块内部通常包含 enable 选项控制功能启用状态
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+{ config, lib, ... }:
 [
   # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   # 窗口管理器模块 (Window Managers)
@@ -67,4 +68,25 @@
   # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ../../modules/editors/nvim.nix    # Neovim: 跨平台的高级 Vim 文本编辑器配置
+
+  # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  # 窗口管理器互斥性检查模块
+  # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  # 功能：检测多个窗口管理器是否同时启用，并在配置冲突时发出警告
+  # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ({ config, lib, ... }:
+  {
+    config.warnings = let
+      enabledWMs = lib.filterAttrs (n: v: v.enable) {
+        aerospace = config.aerospace.enable or false;
+        hyprspace = config.hyprspace.enable or false;
+        skhd = config.skhd.enable or false;
+        yabai = config.yabai.enable or false;
+      };
+      enabledWMList = lib.attrNames enabledWMs;
+    in lib.mkIf (lib.length enabledWMList > 1) [
+      "错误：已启用多个窗口管理器：${lib.concatStringsSep ", " enabledWMList}。请仅启用其中一个以避免冲突。"
+    ];
+  })
 ]

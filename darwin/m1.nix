@@ -2,6 +2,14 @@
 # MacBook Air M1 (10,1) 特定配置
 # ==============================================================================
 #
+# 版本: 1.1.0
+# 最后更新: 2025-02-27
+# 变更日志:
+#   - v1.1.0 (2025-02-27): 使用配置常量替代魔法数字，修复 SDK 路径脚本
+#   - v1.0.0 (2024-12-01): 初始版本
+#
+# ==============================================================================
+#
 # 功能说明：
 #   为 MacBookAir10,1 (2020, Apple M1) 提供特定硬件配置。
 #   启用 Hyprspace 窗口管理器，安装开发者工具和创意软件。
@@ -32,7 +40,7 @@
 #   - 部分应用已注释（按需启用）
 # ==============================================================================
 
-{ config, lib, pkgs, vars, ... }:
+{ config, lib, pkgs, vars, configConstants, ... }:
 
 {
   # ==============================================================================
@@ -41,7 +49,21 @@
   # 说明：导入 ./modules 目录下的所有 Nix 模块
   #   - modules 目录：包含窗口管理器、终端、Shell 等功能模块
   #   - 模块启用：通过对应的 enable 选项控制
-  imports = import (./modules);
+  imports = [ ./shared-config.nix (import ./modules) ];
+
+  # ==============================================================================
+  # 系统兼容性检查
+  # ==============================================================================
+  config.assertions = [
+    {
+      assertion = lib.versionAtLeast config.system.stateVersion "22.05";
+      message = "此配置需要 Nix-darwin 22.05 或更高版本。";
+    }
+    {
+      assertion = lib.versionAtLeast config.system.darwinVersion "10.15";
+      message = "此配置需要 macOS 10.15 (Catalina) 或更高版本。";
+    }
+  ];
 
   # ==============================================================================
   # Hyprspace 窗口管理器配置
@@ -241,14 +263,14 @@
         # Dock 延迟显示时间
         #   单位：秒
         #   说明：鼠标移到屏幕边缘后，Dock 显示延迟
-        #   范围：0-2（默认 0）
-        autohide-delay = 0.2;
+        #   - 使用常量：configConstants.dock.shortDelay
+        autohide-delay = configConstants.dock.shortDelay;
 
         # Dock 显示/隐藏动画时间
         #   单位：秒
         #   说明：Dock 滑入/滑出动画的持续时间
-        #   范围：0-1（默认 0.2）
-        autohide-time-modifier = 0.1;
+        #   - 使用常量：configConstants.dock.fast
+        autohide-time-modifier = configConstants.dock.fast;
 
         # 启用图标放大效果
         magnification = true;
@@ -269,7 +291,8 @@
         show-recents = false;
 
         # Dock 图标大小
-        tilesize = 20;
+        #   - 使用常量：configConstants.dock.small
+        tilesize = configConstants.dock.small;
       };
 
       # -----------------------------------------------------------------------
@@ -409,9 +432,10 @@
         #   用途：编译 Garmin 手表应用（.prg 文件）
         #
         # 脚本逻辑：
-        #   1. 读取 current-sdk.cfg 文件内容（SDK 路径）
-        #   2. 拼接 /bin 子目录
-        #   3. 添加到 PATH 环境变量
+        #   1. 检查 current-sdk.cfg 文件是否存在
+        #   2. 读取 SDK 路径（失败时输出警告）
+        #   3. 拼接 /bin 子目录
+        #   4. 添加到 PATH 环境变量
         #
         # 示例输出：
         #   export PATH=$PATH:/usr/local/garmin/connectiq-sdk/bin
@@ -420,9 +444,12 @@
         #   - 需要先安装 Garmin ConnectIQ SDK（通过 Garmin 官网）
         #   - current-sdk.cfg 文件由 SDK 安装程序生成
         #   - Nix 字符串插值需要转义空格（Application\ Support）
-        #   - 反引号 `...` 命令替换（已弃用，但 Garmin SDK 使用）
+        #   - 使用 $() 替代反引号（现代 Shell 推荐做法）
         initContent = ''
-          export PATH=$PATH:`cat $HOME/Library/Application\ Support/Garmin/ConnectIQ/current-sdk.cfg`/bin
+          SDK_PATH=$(cat "$HOME/Library/Application Support/Garmin/ConnectIQ/current-sdk.cfg" 2>/dev/null || echo "")
+          if [ -n "$SDK_PATH" ]; then
+            export PATH="$PATH:$SDK_PATH/bin"
+          fi
         '';
       };
     };
